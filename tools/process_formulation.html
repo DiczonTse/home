@@ -750,6 +750,77 @@
             opacity: 1;
         }
 
+        /* ===== 步驟內容 ===== */
+        .btn-step-content {
+            background: transparent;
+            border: none;
+            font-size: 15px;
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            opacity: 0.45;
+            min-width: 32px;
+            min-height: 32px;
+        }
+
+        .step-row:hover .btn-step-content {
+            opacity: 1;
+        }
+
+        .btn-step-content:hover {
+            background: var(--bg-step-hover);
+            color: var(--btn-primary-bg);
+            transform: scale(1.10);
+            opacity: 1;
+        }
+
+        .btn-step-content.active {
+            background: var(--bg-drag-over);
+            color: var(--btn-primary-bg);
+            opacity: 1;
+        }
+
+        .step-content {
+            padding: 0 12px 12px 72px;
+        }
+
+        .step-content.hidden {
+            display: none;
+        }
+
+        .step-content-input {
+            width: 100%;
+            min-height: 60px;
+            padding: 8px 12px;
+            border: 2px solid var(--border-light);
+            border-radius: 10px;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            transition: all var(--transition);
+        }
+
+        .step-content-input:focus {
+            border-color: var(--btn-primary-bg);
+            background: var(--bg-card);
+            box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.10);
+        }
+
+        .step-content-input::placeholder {
+            color: var(--text-muted);
+        }
+
         .step-arrow {
             display: flex;
             justify-content: center;
@@ -1014,6 +1085,13 @@
                 width: 34px;
                 height: 34px;
             }
+            .step-content {
+                padding: 0 8px 10px 64px;
+            }
+            .step-content-input {
+                font-size: 13px;
+                min-height: 52px;
+            }
         }
 
         @media (max-width: 400px) {
@@ -1049,7 +1127,7 @@
             <div class="top-row">
                 <h1>
                     📝 流程擬定
-                    <span>v2.2</span>
+                    <span>v2.4</span>
                 </h1>
                 <div class="toolbar">
                     <label class="dark-toggle" title="切換護眼黑暗模式">
@@ -1085,7 +1163,7 @@
         </main>
 
         <footer class="app-footer" id="appFooter">
-            v2.2 &copy; <span id="yearSpan"></span> ☕ 迪遜咖啡廳，版權所有。
+            v2.4 &copy; <span id="yearSpan"></span> ☕ 迪遜咖啡廳，版權所有。
         </footer>
     </div>
 
@@ -1096,13 +1174,24 @@
 
         const STORAGE_KEY = 'teaching_maker_data';
         const DARK_KEY = 'teaching_maker_dark';
+        const LAST_RESET_KEY = 'teaching_maker_last_reset';
 
         function loadData() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) return parsed;
+                    if (Array.isArray(parsed)) {
+                        // 相容舊資料：補上 content 欄位
+                        for (const flow of parsed) {
+                            if (!Array.isArray(flow.steps)) flow.steps = [];
+                            for (const step of flow.steps) {
+                                if (typeof step.content !== 'string') step.content = '';
+                                if (typeof step.completed !== 'boolean') step.completed = false;
+                            }
+                        }
+                        return parsed;
+                    }
                 }
             } catch (_) { /* ignore */ }
             return [];
@@ -1123,6 +1212,7 @@
         let flows = loadData();
         let currentFilter = 'all';
         let dragData = null; // 拖拽狀態
+        const expandedSteps = new Set(); // 記錄展開中的步驟內容：`flowId:stepId`
 
         // ============================================================
         //  黑暗模式
@@ -1209,12 +1299,20 @@
                         const stepClass = 'step-row' + (stepCompleted ? ' completed' : '');
                         const checkMark = stepCompleted ? '✅' : '⬜';
 
+                        const contentKey = flow.id + ':' + step.id;
+                        const isExpanded = expandedSteps.has(contentKey);
+                        const hasContent = !!(step.content && step.content.trim());
+
                         stepsHtml += `
                                 <div class="step-row ${stepClass}" data-flow-id="${flow.id}" data-step-id="${step.id}" draggable="true">
                                     <span class="drag-handle-step" title="拖曳調整順序">☰</span>
                                     <span class="step-check" data-action="toggle-step" title="點擊切換完成狀態">${checkMark}</span>
                                     <span class="step-text" data-action="edit-step">${escapeHtml(step.text)}</span>
+                                    <button class="btn-step-content${isExpanded ? ' active' : ''}" data-action="toggle-step-content" title="展開／收起步驟內容">${hasContent ? '📝' : '📄'}</button>
                                     <button class="btn-delete-step" data-action="delete-step" title="刪除此步驟">🗑️</button>
+                                </div>
+                                <div class="step-content${isExpanded ? '' : ' hidden'}" data-flow-id="${flow.id}" data-step-id="${step.id}">
+                                    <textarea class="step-content-input" data-flow-id="${flow.id}" data-step-id="${step.id}" rows="2" placeholder="輸入此步驟的詳細內容…">${escapeHtml(step.content || '')}</textarea>
                                 </div>
                             `;
 
@@ -1233,7 +1331,7 @@
                 html += `
                         <div class="${cardClass}" data-flow-id="${flow.id}" draggable="true">
                             <div class="flow-header" data-flow-id="${flow.id}">
-                                <span class="drag-handle" title="拖曳調整順序">☰</span>
+                                <span class="drag-handle" title="拖曳調整順序">📌</span>
                                 <div class="flow-title-wrap${flowCompleted ? ' completed' : ''}" data-flow-id="${flow.id}">
                                     <span class="flow-title-icon" data-action="toggle-flow" data-flow-id="${flow.id}" title="點擊切換整個流程的完成狀態">${icon}</span>
                                     <span class="flow-title-text" data-action="edit-title">${escapeHtml(flow.title)}</span>
@@ -1255,9 +1353,16 @@
             }
 
             flowListEl.innerHTML = html;
+
             // 更新過濾按鈕狀態
             document.querySelectorAll('.filter-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.filter === currentFilter);
+            });
+
+            // 調整已展開的內容區高度
+            flowListEl.querySelectorAll('.step-content:not(.hidden) .step-content-input').forEach(ta => {
+                ta.style.height = 'auto';
+                ta.style.height = Math.max(60, ta.scrollHeight) + 'px';
             });
         }
 
@@ -1288,6 +1393,10 @@
         }
 
         function deleteFlow(flowId) {
+            const flow = flows.find(f => f.id === flowId);
+            if (flow) {
+                for (const s of flow.steps) expandedSteps.delete(flowId + ':' + s.id);
+            }
             flows = flows.filter(f => f.id !== flowId);
             saveData(flows);
             render();
@@ -1323,7 +1432,8 @@
             const newStep = {
                 id: uid(),
                 text: trimmed,
-                completed: flow.completed || false
+                completed: flow.completed || false,
+                content: ''
             };
             flow.steps.push(newStep);
             saveData(flows);
@@ -1335,6 +1445,7 @@
             const flow = flows.find(f => f.id === flowId);
             if (!flow) return;
             flow.steps = flow.steps.filter(s => s.id !== stepId);
+            expandedSteps.delete(flowId + ':' + stepId);
             updateFlowCompletionFromSteps(flow);
             saveData(flows);
             render();
@@ -1370,6 +1481,38 @@
                 return;
             }
             flow.completed = steps.every(s => s.completed === true);
+        }
+
+        // ============================================================
+        //  步驟內容（展開／收合）
+        // ============================================================
+
+        function toggleStepContent(flowId, stepId) {
+            const key = flowId + ':' + stepId;
+            const box = document.querySelector(
+                `.step-content[data-flow-id="${flowId}"][data-step-id="${stepId}"]`
+            );
+            if (!box) return;
+
+            const willShow = box.classList.contains('hidden');
+            box.classList.toggle('hidden', !willShow);
+
+            if (willShow) {
+                expandedSteps.add(key);
+                const ta = box.querySelector('.step-content-input');
+                if (ta) {
+                    ta.focus();
+                    ta.style.height = 'auto';
+                    ta.style.height = Math.max(60, ta.scrollHeight) + 'px';
+                }
+            } else {
+                expandedSteps.delete(key);
+            }
+
+            const btn = document.querySelector(
+                `.step-row[data-flow-id="${flowId}"][data-step-id="${stepId}"] .btn-step-content`
+            );
+            if (btn) btn.classList.toggle('active', willShow);
         }
 
         // ============================================================
@@ -1531,11 +1674,53 @@
         }
 
         // ============================================================
+        //  跨日自動重置
+        // ============================================================
+
+        function todayStr() {
+            const d = new Date();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${d.getFullYear()}-${m}-${day}`;
+        }
+
+        /**
+         * 檢查是否已跨日，若跨日則自動把所有完成狀態清為未完成。
+         * @returns {boolean} 是否真的進行了重置
+         */
+        function autoDailyReset() {
+            const today = todayStr();
+            const last = localStorage.getItem(LAST_RESET_KEY);
+
+            // 今天已經處理過（不論是自動或手動），直接跳過
+            if (last === today) return false;
+
+            let changed = false;
+            for (const flow of flows) {
+                if (flow.completed) {
+                    flow.completed = false;
+                    changed = true;
+                }
+                for (const step of (flow.steps || [])) {
+                    if (step.completed) {
+                        step.completed = false;
+                        changed = true;
+                    }
+                }
+            }
+
+            localStorage.setItem(LAST_RESET_KEY, today);
+            if (changed) saveData(flows);
+            return changed;
+        }
+
+        // ============================================================
         //  每日重置
         // ============================================================
 
         function resetDaily() {
             if (flows.length === 0) {
+                localStorage.setItem(LAST_RESET_KEY, todayStr());
                 alert('目前沒有流程需要重置。');
                 return;
             }
@@ -1550,6 +1735,7 @@
             }
 
             if (completedSteps === 0) {
+                localStorage.setItem(LAST_RESET_KEY, todayStr());
                 alert('所有步驟都已經是「未完成」狀態，無需重置。');
                 return;
             }
@@ -1566,6 +1752,7 @@
             }
 
             saveData(flows);
+            localStorage.setItem(LAST_RESET_KEY, todayStr());
             render();
             alert('✅ 已重置所有完成狀態，可以重新開始了！');
         }
@@ -1577,14 +1764,17 @@
         function initDragDrop() {
             const list = document.getElementById('flowList');
 
-            // 移除舊的監聽器避免重複綁定（但因為只用一次，也可以留空）
-            // 為安全，先移除可能存在的監聽器（實際應用中需要保留參考，此處簡化）
-            // 但為了乾淨，我們使用一個標誌確保只綁定一次
             if (list._dragInited) return;
             list._dragInited = true;
 
             // ----- 拖拽開始 -----
             list.addEventListener('dragstart', function(e) {
+                // 從步驟內容區開始拖曳時，不要觸發卡片拖拽
+                if (e.target.closest('.step-content')) {
+                    e.preventDefault();
+                    return;
+                }
+
                 const stepRow = e.target.closest('.step-row');
                 const flowCard = e.target.closest('.flow-card');
 
@@ -1727,7 +1917,7 @@
         }
 
         // ============================================================
-        //  事件處理（點擊、雙擊、鍵盤）
+        //  事件處理（點擊、雙擊、鍵盤、輸入）
         // ============================================================
 
         function handleClick(e) {
@@ -1736,13 +1926,14 @@
 
             const action = target.dataset.action;
 
-            if (editingStepId && (action === 'toggle-step' || action === 'delete-step' || action === 'edit-step')) {
+            if (editingStepId && (action === 'toggle-step' || action === 'delete-step' || action === 'edit-step' || action === 'toggle-step-content')) {
                 finishEditStep(true);
                 setTimeout(() => {
                     const flowId = target.closest('.step-row')?.dataset.flowId;
                     const stepId = target.closest('.step-row')?.dataset.stepId;
                     if (flowId && stepId) {
                         if (action === 'toggle-step') toggleStepComplete(flowId, stepId);
+                        if (action === 'toggle-step-content') toggleStepContent(flowId, stepId);
                         if (action === 'delete-step') {
                             const flow = flows.find(f => f.id === flowId);
                             const step = flow ? flow.steps.find(s => s.id === stepId) : null;
@@ -1786,6 +1977,16 @@
                     const flowId = row.dataset.flowId;
                     const stepId = row.dataset.stepId;
                     if (flowId && stepId) toggleStepComplete(flowId, stepId);
+                }
+                return;
+            }
+
+            if (action === 'toggle-step-content') {
+                const row = target.closest('.step-row');
+                if (row) {
+                    const flowId = row.dataset.flowId;
+                    const stepId = row.dataset.stepId;
+                    if (flowId && stepId) toggleStepContent(flowId, stepId);
                 }
                 return;
             }
@@ -1910,6 +2111,32 @@
             }
         }
 
+        // 步驟內容輸入：即時儲存，不重新渲染（避免失去焦點）
+        function handleContentInput(e) {
+            const ta = e.target.closest('.step-content-input');
+            if (!ta) return;
+
+            const flowId = ta.dataset.flowId;
+            const stepId = ta.dataset.stepId;
+            const flow = flows.find(f => f.id === flowId);
+            if (!flow) return;
+            const step = flow.steps.find(s => s.id === stepId);
+            if (!step) return;
+
+            step.content = ta.value;
+            saveData(flows);
+
+            // 按鈕圖示：有內容顯示 📝，空白顯示 📄
+            const btn = document.querySelector(
+                `.step-row[data-flow-id="${flowId}"][data-step-id="${stepId}"] .btn-step-content`
+            );
+            if (btn) btn.textContent = ta.value.trim() ? '📝' : '📄';
+
+            // 自動增高
+            ta.style.height = 'auto';
+            ta.style.height = Math.max(60, ta.scrollHeight) + 'px';
+        }
+
         // ============================================================
         //  過濾器事件
         // ============================================================
@@ -1956,10 +2183,16 @@
                         if (!item.id || typeof item.title !== 'string' || !Array.isArray(item.steps)) {
                             throw new Error('資料結構不完整');
                         }
+                        // 相容舊資料：補上 content / completed
+                        for (const s of item.steps) {
+                            if (typeof s.content !== 'string') s.content = '';
+                            if (typeof s.completed !== 'boolean') s.completed = false;
+                        }
                     }
                     if (imported.length === 0) {
                         if (confirm('匯入的檔案為空，將清除所有流程。確定嗎？')) {
                             flows = [];
+                            expandedSteps.clear();
                             saveData(flows);
                             render();
                         }
@@ -1967,6 +2200,7 @@
                     }
                     if (confirm(`即將匯入 ${imported.length} 個流程，目前資料將被取代。確定嗎？`)) {
                         flows = imported;
+                        expandedSteps.clear();
                         saveData(flows);
                         render();
                         alert('匯入成功！');
@@ -1986,6 +2220,7 @@
             if (confirm('⚠️ 確定要清除瀏覽器中的所有流程資料嗎？此操作無法復原！')) {
                 localStorage.removeItem(STORAGE_KEY);
                 flows = [];
+                expandedSteps.clear();
                 render();
                 alert('已清空所有記錄。');
             }
@@ -2013,17 +2248,29 @@
             btn.addEventListener('click', onFilterClick);
         });
 
-        // 事件委託綁定點擊/雙擊/鍵盤
+        // 事件委託綁定點擊/雙擊/鍵盤/輸入
         flowListEl.addEventListener('click', handleClick);
         flowListEl.addEventListener('dblclick', handleDblClick);
         flowListEl.addEventListener('keydown', handleKeydown);
+        flowListEl.addEventListener('input', handleContentInput);
 
         // ============================================================
         //  初始化
         // ============================================================
+        const didAutoReset = autoDailyReset();
 
         render();
         initDragDrop();
+
+        if (didAutoReset) {
+            console.log('🌅 偵測到新的一天，已自動將所有「已完成」重置為「未完成」');
+        }
+        setInterval(() => {
+            if (autoDailyReset()) {
+                render();
+                console.log('🌅 已跨日，自動重置所有完成狀態');
+            }
+        }, 60 * 1000);
 
         // 版權年份
         document.getElementById('yearSpan').textContent = new Date().getFullYear();
@@ -2047,8 +2294,9 @@
             }
         }
 
-        console.log('📝 流程擬定 v2.2 已啟動 · 迪遜咖啡廳');
+        console.log('📝 流程擬定 v2.4 已啟動 · 迪遜咖啡廳');
         console.log('💡 單擊步驟文字可編輯內容 · 雙擊標題可更改標題');
+        console.log('📄 點擊步驟右側 📄 可展開／收起該步驟的詳細內容');
         console.log('✨ 點擊 ⬜/✅ 可切換完成狀態 · 拖曳 ☰ 可調整順序');
         console.log('🔄 使用「每日重置」可一鍵清空所有勾選狀態');
         console.log('📅 今日日期與過濾器已加入');
