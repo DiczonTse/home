@@ -2035,8 +2035,8 @@ const BALL_TYPES = {
   poke:   { name: '精靈球',   catchMult: 1.0,  desc: '標準精靈球' },
   premier: { name: '紀念球',   catchMult: 1.0,  desc: '紀念用' },
   rocket: { name: '火箭隊球',   catchMult: 1.0,  desc: '火箭隊專用' },
-  great:  { name: '高級球',   catchMult: 1.5,  desc: '捕獲率 ×1.5' },
-  ultra:  { name: '超級球',   catchMult: 2.0,  desc: '捕獲率 ×2.0' },
+  great:  { name: '超級球',   catchMult: 1.5,  desc: '捕獲率 ×1.5' },
+  ultra:  { name: '高級球',   catchMult: 2.0,  desc: '捕獲率 ×2.0' },
   master: { name: '大師球',   catchMult: 99,   desc: '必定捕獲' },
 };
 
@@ -3589,6 +3589,8 @@ async function resetGame() {
   caughtCount = 0;
   Object.keys(dexState).forEach(k => { dexState[k] = { seen:0, caught:0, shiny:0 }; });
   Object.keys(candyBag).forEach(k => { candyBag[k] = 0; });
+  exchangeData.redeemed = [];
+  saveExchangeData();
   nextRefreshAt = Date.now() + REFRESH_MS;
   updateHUD();
   const center = playerLatLng || spawnCenter || DEFAULT_CENTER;
@@ -6085,8 +6087,8 @@ function spinStop(dir = 1) {
     if (totalBalls > 0) showBallBubble(totalBalls);
 
     if (gained.master > 0)            toast('🟣 獲得了大師球！', 3200);
-    else if (gained.ultra > 0)        toast('⚫ 獲得了超級球！', 2800);
-    else if (gained.great > 0)        toast('🔵 獲得了高級球！', 2600);
+    else if (gained.ultra > 0)        toast('⚫ 獲得了高級球！', 2800);
+    else if (gained.great > 0)        toast('🔵 獲得了超級球！', 2600);
     else if (gained.rocket > 0)       toast('🚀 獲得了火箭隊球！', 2800);
 
     if (itemsGained.incense > 0)      toast('🌀 獲得了香薰！', 2600);
@@ -7609,7 +7611,7 @@ let dpadRaf = null;
 function startDpadLoop() {
   if (dpadRaf) return;
   let last = performance.now();
-  const SPEED = 28;
+  const SPEED = 56;
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
