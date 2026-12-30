@@ -230,8 +230,7 @@ body.force-dpad #dpad{display:grid !important}
 @keyframes monFlee{0%{transform:translate(0,0) scale(1) rotate(0deg);opacity:1}18%{transform:translate(-12px,-10px) scale(1.06) rotate(-7deg);opacity:1}36%{transform:translate(14px,-18px) scale(1.08) rotate(7deg);opacity:1}60%{transform:translate(-8px,-32px) scale(1.05) rotate(-5deg);opacity:.95}100%{transform:translate(64px,-124px) scale(.12) rotate(24deg);opacity:0}}
 #ballFly{position:absolute;left:0;top:0;width:56px;height:56px;display:block;z-index:6;pointer-events:none;will-change:transform}
 .catch-star{position:absolute;color:#ffd166;font-size:26px;font-weight:900;pointer-events:none;z-index:10;opacity:0;text-shadow:0 0 12px #ffd166,0 0 24px #ffb703,0 0 40px rgba(255,183,3,.6);transform:translate(0,0) scale(.3);animation:starPop 1.3s cubic-bezier(.25,1.3,.5,1) forwards}
-@keyframes starPop{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(-30deg)}18%{opacity:1;transform:translate(var(--dx,0),var(--dy,-30px)) scale(1.3) rotate(0deg)}45%{opacity:1;transform:translate(var(--dx,0),var(--dy,-30px)) scale(1) rotate(20deg)}75%{opacity:1;transform:translate(calc(var(--dx,0px)*1.15),calc(var(--dy,-30px)*1.15)) scale(.95) rotate(40deg)}100%{opacity:0;transform:translate(calc(var(--dx,0px)*1.25),calc(var(--dy,-30px)*1.25 - 22px)) scale(.5) rotate(60deg)}}
-#trail{position:absolute;height:5px;border-radius:5px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,.9));transform-origin:0 50%;pointer-events:none;display:none;z-index:20}
+@keyframes starPop{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(-30deg)}18%{opacity:1;transform:translate(var(--dx,0),var(--dy,-30px)) scale(1.3) rotate(0deg)}45%{opacity:1;transform:translate(var(--dx,0),var(--dy,-30px)) scale(1) rotate(20deg)}75%{opacity:1;transform:translate(calc(var(--dx,0px)*1.15),calc(var(--dy,-30px)*1.15)) scale(.95) rotate(40deg)}100%{opacity:0;transform:translate(calc(var(--dx,0px)*1.25),calc(var(--dy,-30px)*1.25 - 22px)) scale(.5) rotate(60deg)}}#trail{position:absolute;height:5px;border-radius:5px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,.9));transform-origin:0 50%;pointer-events:none;display:none;z-index:20}
 #aimArc{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:20;display:none;overflow:visible}
 #aimArc.on{display:block}
 #aimArcPath{animation:arcDash .85s linear infinite}
@@ -925,6 +924,7 @@ const BATCH_SIZE = 40;
 const API_CACHE = 'pokemon-city-walk-api-v1';
 const AUDIO_CACHE = 'pokemon-city-walk-audio-v1';
 const SPRITE_CACHE = 'pokemon-city-walk-sprites-v1';
+const STATIC_CACHE = 'pokemon-city-walk-static-v1';
 
 const BALL_TYPES = {
   poke:    { name: '精靈球',   catchMult: 1.0,  desc: '標準精靈球' },
@@ -998,6 +998,25 @@ async function precacheAllSprites() {
     await new Promise(r => setTimeout(r, 60));
   }
   console.log(`✅ 精靈圖預緩存完成：${urls.length} 張`);
+}
+
+/* 靜態資源（Leaflet 等）離線快取 */
+async function cacheStaticAssets() {
+  if (!('caches' in window)) return;
+  const urls = [
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  ];
+  try {
+    const cache = await caches.open(STATIC_CACHE);
+    await Promise.allSettled(urls.map(async u => {
+      if (await cache.match(u)) return;
+      try {
+        const res = await fetch(u, { mode: 'cors' });
+        if (res.ok) await cache.put(u, res.clone());
+      } catch (_) {}
+    }));
+  } catch (_) {}
 }
 
 /* =========================================================
@@ -5136,10 +5155,46 @@ function renderRedeemHint(text, type) {
   exchangeRedeemHint.style.color = type === 'err' ? '#ff8a8a'
     : type === 'ok' ? '#7CFC9A' : 'rgba(255,255,255,.55)';
 }
+
+/* ===== Bilibili Toy 環境檢測與內容安全 SDK ===== */
+function isToyEnvironment() {
+  return typeof window.toy !== 'undefined' &&
+         typeof window.toy.checkInputSafety === 'function';
+}
+async function checkInputWithToy(text) {
+  if (!isToyEnvironment()) {
+    // 非 Toy 環境（本地預覽 / 普通瀏覽器 / 離線）：直接放行
+    return { passed: true, skipped: true };
+  }
+  try {
+    const result = await window.toy.checkInputSafety({
+      text: text,
+      scene: 'exchange_code',
+    });
+    // 嚴格規則：只有 passed === true 才放行
+    return (result && result.passed === true)
+      ? { passed: true }
+      : { passed: false, reason: 'rejected' };
+  } catch (e) {
+    console.warn('Toy checkInputSafety failed:', e);
+    return { passed: false, reason: 'exception' };
+  }
+}
+
 async function redeemExchangeCode() {
   renderRedeemHint('', '');
   const raw = exchangeInputBox.value.trim();
   if (!raw) { renderRedeemHint('請先貼上交換碼', 'err'); return; }
+
+  /* ✅ 僅在 Bilibili Toy 環境中執行內容安全檢測 */
+  if (isToyEnvironment()) {
+    const safety = await checkInputWithToy(raw);
+    if (!safety.passed) {
+      renderRedeemHint('❌ 交換碼內容未通過安全檢測，請確認後重試', 'err');
+      return; // 直接中止：不解析、不展示、不發放
+    }
+  }
+
   let payload;
   try { payload = decodeTradeCode(raw); }
   catch (e) { renderRedeemHint('❌ ' + e.message, 'err'); return; }
@@ -5594,31 +5649,14 @@ async function downloadAllContent() {
   toast('⬇️ 開始下載離線內容…', 3000);
   try {
     if (!POKEDEX.length) await loadAllData();
-    await cacheStaticAssets();
-	await precacheAllSprites();
-    await audio.cacheAll();
+    await cacheStaticAssets();   // ← 靜態資源（Leaflet 等）
+    await precacheAllSprites();  // ← 所有精靈圖
+    await audio.cacheAll();      // ← 背景音樂
     toast('✅ 離線內容下載完成！', 3200);
   } catch (e) {
     console.warn('offline download failed:', e);
     toast('❌ 下載失敗：' + (e.message || e), 3200);
   }
-}
-async function cacheStaticAssets() {
-  if (!('caches' in window)) return;
-  const urls = [
-    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  ];
-  try {
-    const cache = await caches.open('pokemon-city-walk-static-v1');
-    await Promise.allSettled(urls.map(async u => {
-      if (await cache.match(u)) return;
-      try {
-        const res = await fetch(u, { mode: 'cors' });
-        if (res.ok) await cache.put(u, res.clone());
-      } catch (_) {}
-    }));
-  } catch (_) {}
 }
 async function startGame() {
   if (gameStarted) return;
@@ -5630,7 +5668,7 @@ async function startGame() {
         !k.startsWith('pokemon-city-walk-sprites-v') &&
         !k.startsWith('pokemon-city-walk-runtime-v') &&
         k !== 'pokemon-city-walk-v2026-11-10-01' &&
-        k !== API_CACHE && k !== AUDIO_CACHE
+        k !== API_CACHE && k !== AUDIO_CACHE && k !== STATIC_CACHE
       ).forEach(k => caches.delete(k));
     });
   }
