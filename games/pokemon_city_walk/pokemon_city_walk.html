@@ -481,7 +481,7 @@ body.force-dpad #dpad{display:grid !important}
 .hatch-stage{position:relative;width:300px;height:300px;display:flex;align-items:center;justify-content:center;overflow:visible}
 .hatch-egg{font-size:140px;line-height:1;animation:hatchShake .4s ease-in-out infinite;filter:drop-shadow(0 8px 30px rgba(255,200,80,.85))}
 @keyframes hatchShake{0%,100%{transform:rotate(-6deg) scale(1)}50%{transform:rotate(6deg) scale(1.05)}}
-.hatch-img{width:160px;height:160px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 0 30px rgba(124,252,154,.95)) drop-shadow(0 0 60px rgba(124,252,154,.6));animation:hatchReveal .6s cubic-bezier(.3,1.5,.5,1)}
+.hatch-img{width:160px;height:160px;object-fit:contain;image-rendering:pixelated;animation:hatchReveal .6s cubic-bezier(.3,1.5,.5,1)}
 .hatch-img.shiny{filter:none}
 @keyframes hatchReveal{0%{transform:scale(0) rotate(-180deg);opacity:0}60%{transform:scale(1.2) rotate(10deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 .hatch-text{color:#fff;font-size:20px;font-weight:900;letter-spacing:2px;text-align:center;padding:0 20px;text-shadow:0 0 20px rgba(255,220,120,.9),0 2px 12px rgba(0,0,0,.9)}
@@ -520,15 +520,15 @@ body.force-dpad #dpad{display:grid !important}
   <div class="splash-frame">
     <img src="pokemon_city_walk_title.jpg" alt="🎊寵物小精靈 City Walk" onerror="this.style.display='none'">
     <div class="splash-text">按下任意位置進入遊戲</div>
-    <div class="splash-copyright">v1.0 <span id="copyrightYear"></span> ☕迪遜咖啡廳 製作</div>
+    <div class="splash-copyright">v2.0 <span id="copyrightYear"></span> ☕迪遜咖啡廳</div>
   </div>
 </div>
 
 <div id="loadingScreen" class="hidden">
   <div class="load-title">📖 正在載入全圖鑑</div>
   <div class="load-sprites">
-    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png" alt="皮卡丘">
-    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png" alt="小火龍">
+    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/25.gif" alt="皮卡丘">
+    <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/4.gif" alt="小火龍">
   </div>
   <div class="load-sub" id="loadSub">準備連線至 PokeAPI…</div>
   <div class="load-bar-wrap"><div id="loadBar"></div></div>
@@ -5594,13 +5594,31 @@ async function downloadAllContent() {
   toast('⬇️ 開始下載離線內容…', 3000);
   try {
     if (!POKEDEX.length) await loadAllData();
-    await precacheAllSprites();
+    await cacheStaticAssets();
+	await precacheAllSprites();
     await audio.cacheAll();
     toast('✅ 離線內容下載完成！', 3200);
   } catch (e) {
     console.warn('offline download failed:', e);
     toast('❌ 下載失敗：' + (e.message || e), 3200);
   }
+}
+async function cacheStaticAssets() {
+  if (!('caches' in window)) return;
+  const urls = [
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  ];
+  try {
+    const cache = await caches.open('pokemon-city-walk-static-v1');
+    await Promise.allSettled(urls.map(async u => {
+      if (await cache.match(u)) return;
+      try {
+        const res = await fetch(u, { mode: 'cors' });
+        if (res.ok) await cache.put(u, res.clone());
+      } catch (_) {}
+    }));
+  } catch (_) {}
 }
 async function startGame() {
   if (gameStarted) return;
