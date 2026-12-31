@@ -24,6 +24,7 @@
 <meta name="twitter:title" content="🎊寵物小精靈 City Walk">
 <meta name="twitter:description" content="帶著手機在城市中漫步，捕捉小精靈！">
 <meta name="twitter:image" content="https://diczontse.github.io/home/games/pokemon_city_walk/icons/og-image.png">
+<!--<script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>-->
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#0d1117;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-touch-callout:none}
@@ -128,11 +129,11 @@ body.night .player-wrap .ring{background:rgba(255,209,102,.5)}
 body.weather-wind .stop,body.weather-wind .stop.stop-rocket{animation-duration:2.2s}
 .stop.stop-rocket{background:conic-gradient(#1a1a1a 0 45deg,#3a3a3a 45deg 90deg,#1a1a1a 90deg 135deg,#3a3a3a 135deg 180deg,#1a1a1a 180deg 225deg,#3a3a3a 225deg 270deg,#1a1a1a 270deg 315deg,#3a3a3a 315deg 360deg);border:3px solid #555;box-shadow:0 0 16px #ee1515;animation:spinSlow 7s linear infinite;color:#ee1515;font-family:'Arial Black',Arial,sans-serif;text-shadow:0 0 8px rgba(238,21,21,.7)}
 .stop.used{animation:none;background:rgba(120,120,140,.9);box-shadow:none;filter:grayscale(1);opacity:.55;font-size:22px}
-#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:62px;display:flex;gap:8px;z-index:1000;pointer-events:none;flex-wrap:wrap}
+#hud{position:fixed;top: calc(max(env(safe-area-inset-top, 0px), var(--toy-sa-top, 0px)) + 10px);left:10px;right:62px;display:flex;gap:8px;z-index:1000;pointer-events:none;flex-wrap:wrap}
 .chip{background:rgba(15,20,32,.82);color:#fff;font-size:14px;font-weight:700;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.4);display:inline-flex;align-items:center;gap:6px}
 .chip-btn{pointer-events:auto;cursor:pointer;font-family:inherit;transition:transform .1s}
 .chip-btn:active{transform:scale(.94)}
-#fsBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;width:44px;height:44px;border-radius:50%;z-index:1600;background:rgba(15,20,32,.85);color:#fff;border:1.5px solid rgba(255,255,255,.25);font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .2s}
+#fsBtn{position:fixed;top: calc(max(env(safe-area-inset-top, 0px), var(--toy-sa-top, 0px)) + 10px);right:10px;width:44px;height:44px;border-radius:50%;z-index:1600;background:rgba(15,20,32,.85);color:#fff;border:1.5px solid rgba(255,255,255,.25);font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .2s}
 #fsBtn:active{transform:scale(.9)}
 #fsBtn.on{background:rgba(66,133,244,.9);border-color:#fff}
 .ball-mini{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 50% 50%, #fff 0 16%, #1a1a1a 16% 27%, transparent 27%),linear-gradient(#ee1515 0 45%,#1a1a1a 45% 55%,#ffffff 55% 100%);border:1.5px solid #1a1a1a;position:relative;flex:0 0 auto;box-shadow:0 0 6px rgba(238,21,21,.5);overflow:hidden}
@@ -146,7 +147,7 @@ body.weather-wind .stop,body.weather-wind .stop.stop-rocket{animation-duration:2
 .ball-master::before{content:'';position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='12' cy='20' rx='16' ry='9' fill='%23ff7ec4' transform='rotate(-40 12 20)'/%3E%3Cellipse cx='88' cy='20' rx='16' ry='9' fill='%23ff7ec4' transform='rotate(40 88 20)'/%3E%3Cpath d='M 36 34 L 36 14 L 50 26 L 64 14 L 64 34' fill='none' stroke='%23ffffff' stroke-width='6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat}
 .ball-rocket::before{content:'';position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='20' font-family='Arial Black,Arial,sans-serif' font-size='42' font-weight='900' fill='%23ee1515' text-anchor='middle' dominant-baseline='central'%3ER%3C/text%3E%3C/svg%3E") center / 100% 100% no-repeat}
 .candy-mini{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,#ffb703 70%);border:1.5px solid #b37400;flex:0 0 auto;box-shadow:0 0 5px rgba(255,183,3,.6)}
-#dpad{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:3px;z-index:1000;opacity:.92;transition:opacity .25s}
+#dpad{position:fixed;left:14px;bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--toy-sa-bottom, 0px)) + 22px);display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:3px;z-index:1000;opacity:.92;transition:opacity .25s}
 body.gps-live #dpad{display:none}
 .dpad-btn{background:rgba(15,20,32,.85);border:2px solid rgba(255,255,255,.2);color:#fff;border-radius:12px;font-size:16px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 12px rgba(0,0,0,.4);user-select:none;touch-action:none;display:flex;align-items:center;justify-content:center}
 .dpad-btn[data-dir="up"]{grid-area:1/2}
@@ -154,7 +155,7 @@ body.gps-live #dpad{display:none}
 .dpad-btn[data-dir="right"]{grid-area:2/3}
 .dpad-btn[data-dir="down"]{grid-area:3/2}
 .dpad-btn:active,.dpad-btn.on{background:rgba(66,133,244,.95);transform:scale(.94)}
-#rightStack{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;flex-direction:column;align-items:center;gap:10px;z-index:1000}
+#rightStack{position:fixed;right:14px;bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--toy-sa-bottom, 0px)) + 22px);display:flex;flex-direction:column;align-items:center;gap:10px;z-index:1000}
 #rightStack button{border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(15,20,32,.85);color:#fff;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .2s}
 #rightStack button:active{transform:scale(.92)}
 #locateBtn{width:52px;height:52px;font-size:24px}
@@ -1970,7 +1971,7 @@ const WEATHERS = [
   { id:'rain',   name:'下雨', icon:'🌧️' },
   { id:'snow',   name:'下雪', icon:'❄️' },
   { id:'fog',    name:'起霧', icon:'🌫️' },
-  { id:'wind',   name:'強風', icon:'🌬️' },
+  { id:'wind',   name:'強風', icon:'🪁' },
 ];
 
 const NPC_EMOJIS = ['😎','🤠','🏃‍♂️','🚴‍♀️','🏄‍♂️','🏊‍♂️','👮‍♂️','👨‍🚒','💂‍♂️','👨‍🍳','👨‍🌾','👨‍⚕️'];
@@ -5053,6 +5054,8 @@ function openExchange() {
   switchExchangeTab('gen');
   renderExchangeGen();
   exchangeScreen.classList.remove('hidden');
+  exchangeRedeemBtn.disabled = true;
+  runExchangeInputCheck();
 }
 function switchExchangeTab(tab) {
   exchangeTab = tab;
@@ -5062,6 +5065,7 @@ function switchExchangeTab(tab) {
   exchangeGenPane.classList.toggle('hidden', tab !== 'gen');
   exchangeRedPane.classList.toggle('hidden', tab !== 'red');
   if (tab !== 'red') closeQRScanner();
+  if (tab === 'red') runExchangeInputCheck();
 }
 function renderExchangeGen() {
   exchangeResult.classList.add('hidden');
@@ -5163,8 +5167,7 @@ function isToyEnvironment() {
 }
 async function checkInputWithToy(text) {
   if (!isToyEnvironment()) {
-    // 非 Toy 環境（本地預覽 / 普通瀏覽器 / 離線）：直接放行
-    return { passed: true, skipped: true };
+    return { passed: true, status: 'skipped' };
   }
   try {
     const result = await window.toy.checkInputSafety({
@@ -5172,12 +5175,17 @@ async function checkInputWithToy(text) {
       scene: 'exchange_code',
     });
     // 嚴格規則：只有 passed === true 才放行
-    return (result && result.passed === true)
-      ? { passed: true }
-      : { passed: false, reason: 'rejected' };
+    if (result && result.passed === true) {
+      return { passed: true, status: 'passed' };
+    }
+    // 透傳 status，讓呼叫端區分 rejected / unavailable
+    return {
+      passed: false,
+      status: result?.status || 'rejected', // 沒有 status 時保守視為 rejected
+    };
   } catch (e) {
     console.warn('Toy checkInputSafety failed:', e);
-    return { passed: false, reason: 'exception' };
+    return { passed: false, status: 'unavailable' };
   }
 }
 
@@ -5186,13 +5194,15 @@ async function redeemExchangeCode() {
   const raw = exchangeInputBox.value.trim();
   if (!raw) { renderRedeemHint('請先貼上交換碼', 'err'); return; }
 
-  /* ✅ 僅在 Bilibili Toy 環境中執行內容安全檢測 */
-  if (isToyEnvironment()) {
-    const safety = await checkInputWithToy(raw);
-    if (!safety.passed) {
+  // 最終檢測（不依賴 input 事件的結果，防止繞過）
+  const safety = await checkInputWithToy(raw);
+  if (!safety.passed) {
+    if (safety.status === 'rejected') {
       renderRedeemHint('❌ 交換碼內容未通過安全檢測，請確認後重試', 'err');
-      return; // 直接中止：不解析、不展示、不發放
+    } else {
+      renderRedeemHint('⚠️ 暫時無法驗證，請稍後再試', 'err');
     }
+    return;
   }
 
   let payload;
@@ -5266,6 +5276,31 @@ document.querySelectorAll('.exchange-tab').forEach(b => {
   });
 });
 exchangeRedeemBtn.addEventListener('click', redeemExchangeCode);
+/* ===== Toy 輸入安全檢測：input 事件即時檢查 ===== */
+let exchangeInputSafety = { passed: false, status: 'empty' };
+async function runExchangeInputCheck() {
+  const text = exchangeInputBox.value.trim();
+  if (!text) {
+    exchangeInputSafety = { passed: false, status: 'empty' };
+    exchangeRedeemBtn.disabled = true;
+    renderRedeemHint('', '');
+    return;
+  }
+  exchangeRedeemBtn.disabled = true;
+  renderRedeemHint('🔍 正在檢查輸入內容…', '');
+  const safety = await checkInputWithToy(text);
+  exchangeInputSafety = safety;
+  if (safety.passed) {
+    exchangeRedeemBtn.disabled = false;
+    renderRedeemHint('', '');
+  } else if (safety.status === 'rejected') {
+    renderRedeemHint('❌ 輸入內容未通過安全檢測，請修改後重試', 'err');
+  } else {
+    renderRedeemHint('⚠️ 暫時無法驗證輸入內容，請稍後再試', 'err');
+  }
+}
+
+exchangeInputBox.addEventListener('input', runExchangeInputCheck);
 document.getElementById('exchangeCopyBtn').addEventListener('click', async () => {
   const code = exchangeCodeBox.value;
   if (!code) return;
@@ -5735,6 +5770,22 @@ async function startGame() {
   }
 }
 async function boot() {
+  async function applyToySafeArea() {
+    if (typeof window.toy === 'undefined' || typeof toy.getContainerState !== 'function') {
+      return;
+    }
+    try {
+      const state = await toy.getContainerState();
+      if (!state || !state.safeArea) return;
+      const { top, bottom, left, right } = state.safeArea;
+      const root = document.documentElement;
+      if (typeof top === 'number')    root.style.setProperty('--toy-sa-top', top + 'px');
+      if (typeof bottom === 'number') root.style.setProperty('--toy-sa-bottom', bottom + 'px');
+      if (typeof left === 'number')   root.style.setProperty('--toy-sa-left', left + 'px');
+      if (typeof right === 'number')  root.style.setProperty('--toy-sa-right', right + 'px');
+    } catch (e) {
+    }
+  }
   env.time = getTimeOfDay();
   document.getElementById('copyrightYear').textContent = new Date().getFullYear();
   const splash = document.getElementById('splash');

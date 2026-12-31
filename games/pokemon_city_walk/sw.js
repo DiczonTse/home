@@ -2,7 +2,7 @@
    Pokémon City Walk - Service Worker
    ========================================================= */
 
-const CACHE_NAME    = 'pokemon-city-walk-v2026-12-30-03';
+const CACHE_NAME    = 'pokemon-city-walk-v2026-12-31-01';
 const SPRITE_CACHE  = 'pokemon-city-walk-sprites-v1';
 const RUNTIME_CACHE = 'pokemon-city-walk-runtime-v1';
 
