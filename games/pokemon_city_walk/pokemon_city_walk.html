@@ -559,7 +559,6 @@ body.force-dpad #dpad{display:grid !important}
   <button class="chip chip-btn" id="loadBtn" title="載入存檔 .txt">📂</button>
   <button class="chip chip-btn" id="resetBtn" title="重設遊戲進度">🗑</button>
 </div>
-<input type="file" id="loadFileInput" accept=".txt,text/plain,application/json" hidden>
 
 <div id="dpad">
   <button class="dpad-btn" data-dir="up">▲</button>
@@ -584,6 +583,19 @@ body.force-dpad #dpad{display:grid !important}
     <div class="confirm-actions">
       <button class="confirm-cancel" id="confirmCancelBtn">取消</button>
       <button class="confirm-ok" id="confirmOkBtn">確定</button>
+    </div>
+  </div>
+</div>
+<div id="loadTextModal" class="hidden" style="position:fixed;inset:0;z-index:8000;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="confirm-backdrop" id="loadTextBackdrop"></div>
+  <div class="confirm-box" style="width:min(420px,92vw)">
+    <div class="confirm-icon">📂</div>
+    <div class="confirm-title">載入存檔</div>
+    <div class="confirm-msg" style="margin-bottom:12px">請貼上之前匯出的存檔內容：</div>
+    <textarea id="loadTextInput" class="exchange-code-box" style="min-height:120px;word-break:normal" placeholder="貼上存檔文字…"></textarea>
+    <div class="confirm-actions" style="margin-top:16px">
+      <button class="confirm-cancel" id="loadTextCancelBtn">取消</button>
+      <button class="confirm-ok" id="loadTextConfirmBtn">📥 載入</button>
     </div>
   </div>
 </div>
@@ -2225,73 +2237,144 @@ function showConfirm(opts = {}) {
    5c. 存檔 / 讀檔 / 重設
    ========================================================= */
 function collectSaveData() {
-  const dex = {};
-  Object.keys(dexState).forEach(k => {
-    const s = dexState[k];
-    if (s.seen || s.caught || s.shiny) dex[k] = { seen: s.seen, caught: s.caught, shiny: s.shiny };
+  const ballTypes = ['poke','premier','rocket','great','ultra','master'];
+  const itemTypes = ['goodPotion','grape','pineapple','banana','incense'];
+
+  const ballArr = ballTypes.map(t => ballInventory[t] || 0);
+  const ballIdx = Math.max(0, ballTypes.indexOf(currentBall));
+  const itemArr = itemTypes.map(t => itemInventory[t] || 0);
+
+  const dexParts = [];
+  const candyParts = [];
+  POKEDEX.forEach(p => {
+    const st = dexState[p.name];
+    if (st && (st.seen || st.caught || st.shiny)) {
+      dexParts.push(`${p.id}:${st.seen || 0}:${st.caught || 0}:${st.shiny || 0}`);
+    }
+    const c = candyBag[p.name] || 0;
+    if (c > 0) {
+      candyParts.push(`${p.id}:${c}`);
+    }
   });
-  const candy = {};
-  Object.keys(candyBag).forEach(k => { if (candyBag[k] > 0) candy[k] = candyBag[k]; });
+
   return {
-    version: 3,
-    savedAt: new Date().toISOString(),
-    ballInventory: { ...ballInventory },
-    currentBall,
-    itemInventory: { ...itemInventory },
-    incenseEndAt: isIncenseActive() ? incenseEndAt : 0,
-    caughtCount,
-    dexState: dex,
-    candyBag: candy,
+    v: 4,
+    t: Date.now(),
+    b: ballArr,
+    cb: ballIdx,
+    it: itemArr,
+    ie: isIncenseActive() ? incenseEndAt : 0,
+    cc: caughtCount,
+    d: dexParts.join(','),
+    c: candyParts.join(','),
   };
 }
 function applySaveData(data) {
   if (!data || typeof data !== 'object') return false;
-  if (data.ballInventory && typeof data.ballInventory === 'object') {
-    ballInventory = { poke: 0, premier: 0, rocket: 0, great: 0, ultra: 0, master: 0 };
-    ['poke','premier','rocket','great','ultra','master'].forEach(t => {
+
+  const ballTypes = ['poke','premier','rocket','great','ultra','master'];
+  const itemTypes = ['goodPotion','grape','pineapple','banana','incense'];
+
+  // ---- 球 ----
+  ballInventory = { poke: 0, premier: 0, rocket: 0, great: 0, ultra: 0, master: 0 };
+  if (Array.isArray(data.b)) {
+    ballTypes.forEach((t, i) => {
+      const v = data.b[i];
+      ballInventory[t] = (typeof v === 'number' && v > 0) ? Math.floor(v) : 0;
+    });
+    if (typeof data.cb === 'number' && data.cb >= 0 && data.cb < ballTypes.length) {
+      currentBall = ballTypes[data.cb];
+    }
+  } else if (data.ballInventory && typeof data.ballInventory === 'object') {
+    ballTypes.forEach(t => {
       const v = data.ballInventory[t];
       ballInventory[t] = (Number.isFinite(v) && v > 0) ? Math.floor(v) : 0;
     });
+    if (data.currentBall && ballTypes.includes(data.currentBall)) {
+      currentBall = data.currentBall;
+    }
   } else if (typeof data.balls === 'number') {
-    ballInventory = { poke: Math.max(0, data.balls | 0), premier: 0, rocket: 0, great: 0, ultra: 0, master: 0 };
+    ballInventory.poke = Math.max(0, data.balls | 0);
   }
-  if (data.currentBall && BALL_TYPES[data.currentBall]) currentBall = data.currentBall;
   if ((ballInventory[currentBall] || 0) <= 0) {
-    for (const t of ['poke','premier','rocket','great','ultra','master']) {
+    for (const t of ballTypes) {
       if ((ballInventory[t] || 0) > 0) { currentBall = t; break; }
     }
   }
-  if (data.itemInventory && typeof data.itemInventory === 'object') {
-    itemInventory = { goodPotion: 0, grape: 0, pineapple: 0, banana: 0, incense: 0 };
-    ['goodPotion','grape','pineapple','banana','incense'].forEach(t => {
+
+  // ---- 道具 ----
+  itemInventory = { goodPotion: 0, grape: 0, pineapple: 0, banana: 0, incense: 0 };
+  if (Array.isArray(data.it)) {
+    itemTypes.forEach((t, i) => {
+      const v = data.it[i];
+      if (typeof v === 'number') itemInventory[t] = Math.max(0, v | 0);
+    });
+  } else if (data.itemInventory && typeof data.itemInventory === 'object') {
+    itemTypes.forEach(t => {
       const v = data.itemInventory[t];
       if (typeof v === 'number') itemInventory[t] = Math.max(0, v | 0);
     });
   }
-  if (typeof data.incenseEndAt === 'number' && data.incenseEndAt > Date.now()) {
-    incenseEndAt = data.incenseEndAt;
-  } else {
-    incenseEndAt = 0;
-  }
-  if (typeof data.caughtCount === 'number') caughtCount = Math.max(0, data.caughtCount | 0);
+
+  // ---- 香薰 ----
+  const ie = (typeof data.ie === 'number') ? data.ie
+           : (typeof data.incenseEndAt === 'number') ? data.incenseEndAt : 0;
+  incenseEndAt = (ie > Date.now()) ? ie : 0;
+
+  // ---- 捕獲數 ----
+  if (typeof data.cc === 'number') caughtCount = Math.max(0, data.cc | 0);
+  else if (typeof data.caughtCount === 'number') caughtCount = Math.max(0, data.caughtCount | 0);
+
+  // ---- 圖鑑 / 糖果：先清空 ----
   Object.keys(dexState).forEach(k => { dexState[k] = { seen:0, caught:0, shiny:0 }; });
-  if (data.dexState && typeof data.dexState === 'object') {
+  Object.keys(candyBag).forEach(k => { candyBag[k] = 0; });
+
+  // id -> name 映射（從 POKEDEX 構建，含所有形態）
+  const idToName = {};
+  POKEDEX.forEach(p => { idToName[p.id] = p.name; });
+
+  // ---- 圖鑑 ----
+  if (typeof data.d === 'string' && data.d.length > 0) {
+    data.d.split(',').forEach(part => {
+      if (!part) return;
+      const seg = part.split(':');
+      if (seg.length < 4) return;
+      const id = parseInt(seg[0], 10);
+      const name = idToName[id];
+      if (!name || !dexState[name]) return;
+      dexState[name].seen   = parseInt(seg[1], 10) || 0;
+      dexState[name].caught = parseInt(seg[2], 10) || 0;
+      dexState[name].shiny  = parseInt(seg[3], 10) || 0;
+    });
+  } else if (data.dexState && typeof data.dexState === 'object') {
     Object.keys(data.dexState).forEach(k => {
       if (!dexState[k]) return;
       const s = data.dexState[k] || {};
-      dexState[k].seen = s.seen || 0;
+      dexState[k].seen   = s.seen || 0;
       dexState[k].caught = s.caught || 0;
-      dexState[k].shiny = s.shiny || 0;
+      dexState[k].shiny  = s.shiny || 0;
     });
   }
-  Object.keys(candyBag).forEach(k => { candyBag[k] = 0; });
-  if (data.candyBag && typeof data.candyBag === 'object') {
+
+  // ---- 糖果 ----
+  if (typeof data.c === 'string' && data.c.length > 0) {
+    data.c.split(',').forEach(part => {
+      if (!part) return;
+      const seg = part.split(':');
+      if (seg.length < 2) return;
+      const id = parseInt(seg[0], 10);
+      const name = idToName[id];
+      if (!name || !(name in candyBag)) return;
+      candyBag[name] = Math.max(0, parseInt(seg[1], 10) | 0);
+    });
+  } else if (data.candyBag && typeof data.candyBag === 'object') {
     Object.keys(data.candyBag).forEach(k => {
       if (k in candyBag && typeof data.candyBag[k] === 'number') {
         candyBag[k] = Math.max(0, data.candyBag[k] | 0);
       }
     });
   }
+
   updateHUD();
   return true;
 }
@@ -2323,26 +2406,69 @@ function downloadSave() {
   autoSave();
   toast('💾 已匯出存檔 .txt');
 }
+function applySaveText(text) {
+  try {
+    const data = JSON.parse(text);
+    if (!applySaveData(data)) { toast('❌ 存檔格式錯誤'); return false; }
+    autoSave();
+    toast('📂 存檔已載入');
+    if (!dexScreen.classList.contains('hidden')) renderDex();
+    if (!evoScreen.classList.contains('hidden')) renderEvoList();
+    if (!bagScreen.classList.contains('hidden')) renderBag();
+    const center = playerLatLng || spawnCenter || DEFAULT_CENTER;
+    spawnWorld(center);
+    return true;
+  } catch (e) {
+    console.warn('applySaveText failed:', e);
+    toast('❌ 無法讀取存檔');
+    return false;
+  }
+}
+
 function handleLoadFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(reader.result);
-      if (!applySaveData(data)) { toast('❌ 存檔格式錯誤'); return; }
-      autoSave();
-      toast('📂 存檔已載入');
-      if (!dexScreen.classList.contains('hidden')) renderDex();
-      if (!evoScreen.classList.contains('hidden')) renderEvoList();
-      if (!bagScreen.classList.contains('hidden')) renderBag();
-      const center = playerLatLng || spawnCenter || DEFAULT_CENTER;
-      spawnWorld(center);
-    } catch (e) {
-      console.warn('load file failed:', e);
-      toast('❌ 無法讀取存檔');
-    }
-  };
+  reader.onload = () => { applySaveText(reader.result); };
   reader.readAsText(file);
+}
+function openLoadTextModal() {
+  document.getElementById('loadTextInput').value = '';
+  document.getElementById('loadTextModal').classList.remove('hidden');
+}
+function closeLoadTextModal() {
+  document.getElementById('loadTextModal').classList.add('hidden');
+}
+async function confirmLoadText() {
+  const raw = document.getElementById('loadTextInput').value.trim();
+  if (!raw) { toast('請先貼上存檔內容'); return; }
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch (e) { toast('❌ 存檔格式錯誤：不是有效的 JSON'); return; }
+  if (!parsed || typeof parsed !== 'object') { toast('❌ 存檔格式錯誤'); return; }
+
+  const btn = document.getElementById('loadTextConfirmBtn');
+  btn.disabled = true;
+  btn.textContent = '驗證中…';
+  try {
+    const safety = await checkInputWithToy(raw, 'save_import');
+    if (!safety.passed) {
+      if (safety.status === 'rejected') {
+        toast('❌ 存檔內容未通過安全檢測', 3000);
+      } else if (safety.status === 'rate_limited') {
+        toast('⏳ 驗證太頻繁，請稍後再試', 3000);
+      } else if (safety.status === 'too_long') {
+        toast('⚠️ 存檔超過 16KB，無法在 Toy 環境驗證載入', 3400);
+      } else {
+        toast('⚠️ 暫時無法驗證，請稍後再試', 3000);
+      }
+      return;
+    }
+    closeLoadTextModal();
+    applySaveText(raw);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📥 載入';
+  }
 }
 async function resetGame() {
   const ok = await showConfirm({
@@ -5165,25 +5291,28 @@ function isToyEnvironment() {
   return typeof window.toy !== 'undefined' &&
          typeof window.toy.checkInputSafety === 'function';
 }
-async function checkInputWithToy(text) {
+async function checkInputWithToy(text, scene) {
   if (!isToyEnvironment()) {
     return { passed: true, status: 'skipped' };
   }
   try {
     const result = await window.toy.checkInputSafety({
       text: text,
-      scene: 'exchange_code',
+      scene: scene || 'exchange_code',
     });
-    // 嚴格規則：只有 passed === true 才放行
     if (result && result.passed === true) {
-      return { passed: true, status: 'passed' };
+      return { passed: true, status: 'ok' };
     }
-    // 透傳 status，讓呼叫端區分 rejected / unavailable
-    return {
-      passed: false,
-      status: result?.status || 'rejected', // 沒有 status 時保守視為 rejected
-    };
+    return { passed: false, status: (result && result.status) || 'unavailable' };
   } catch (e) {
+    const code = e && (e.code || (e.error && e.error.code));
+    const msg = String((e && e.message) || '');
+    if (code === 307044 || msg.includes('307044')) {
+      return { passed: false, status: 'rate_limited' };
+    }
+    if (code === 'invalid_param' || msg.includes('invalid_param')) {
+      return { passed: false, status: 'too_long' };
+    }
     console.warn('Toy checkInputSafety failed:', e);
     return { passed: false, status: 'unavailable' };
   }
@@ -5193,17 +5322,17 @@ async function redeemExchangeCode() {
   renderRedeemHint('', '');
   const raw = exchangeInputBox.value.trim();
   if (!raw) { renderRedeemHint('請先貼上交換碼', 'err'); return; }
-
-  // 最終檢測（不依賴 input 事件的結果，防止繞過）
-  const safety = await checkInputWithToy(raw);
-  if (!safety.passed) {
-    if (safety.status === 'rejected') {
-      renderRedeemHint('❌ 交換碼內容未通過安全檢測，請確認後重試', 'err');
-    } else {
-      renderRedeemHint('⚠️ 暫時無法驗證，請稍後再試', 'err');
-    }
-    return;
-  }
+	const safety = await checkInputWithToy(raw);
+	if (!safety.passed) {
+	  if (safety.status === 'rejected') {
+		renderRedeemHint('❌ 交換碼內容未通過安全檢測，請修改後重試', 'err');
+	  } else if (safety.status === 'rate_limited') {
+		renderRedeemHint('⏳ 驗證太頻繁，請稍後再試', 'err');
+	  } else {
+		renderRedeemHint('⚠️ 暫時無法驗證，請稍後再試', 'err');
+	  }
+	  return;
+	}
 
   let payload;
   try { payload = decodeTradeCode(raw); }
@@ -5908,13 +6037,30 @@ document.getElementById('saveBtn').addEventListener('click', (e) => {
   e.stopPropagation(); downloadSave();
 });
 document.getElementById('loadBtn').addEventListener('click', (e) => {
-  e.stopPropagation(); document.getElementById('loadFileInput').click();
+  e.stopPropagation();
+  if (isToyEnvironment()) {
+    openLoadTextModal();
+  } else {
+    const fi = document.getElementById('loadFileInput');
+    if (fi) fi.click();
+  }
 });
-document.getElementById('loadFileInput').addEventListener('change', (e) => {
-  const file = e.target.files && e.target.files[0];
-  handleLoadFile(file);
-  e.target.value = '';
-});
+if (!isToyEnvironment()) {
+  const fi = document.createElement('input');
+  fi.type = 'file';
+  fi.id = 'loadFileInput';
+  fi.accept = '.txt,text/plain,application/json';
+  fi.hidden = true;
+  fi.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    handleLoadFile(file);
+    e.target.value = '';
+  });
+  document.body.appendChild(fi);
+}
+document.getElementById('loadTextCancelBtn').addEventListener('click', closeLoadTextModal);
+document.getElementById('loadTextConfirmBtn').addEventListener('click', confirmLoadText);
+document.getElementById('loadTextBackdrop').addEventListener('click', closeLoadTextModal);
 document.getElementById('resetBtn').addEventListener('click', (e) => {
   e.stopPropagation(); resetGame();
 });
