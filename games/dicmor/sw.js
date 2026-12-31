@@ -1,7 +1,7 @@
 const CACHE = 'dimor-v1';
 const ASSETS = [
   './',
-  './index.html',
+  './dicmor.html',
   './dimor.jpg',
   './bgm.mp3',
   './bgm1.mp3',
@@ -26,7 +26,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(e.request).then(r =>
-      r || fetch(e.request).catch(() => caches.match('./index.html'))
+      r || fetch(e.request).catch(() => caches.match('./dicmor.html'))
     )
   );
 });
