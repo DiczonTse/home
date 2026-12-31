@@ -2,10 +2,26 @@
    Pokémon City Walk - Service Worker
    ========================================================= */
 
-const CACHE_NAME    = 'pokemon-city-walk-v2026-12-31-01';
+const CACHE_NAME    = 'pokemon-city-walk-v2027-01-01-01';
 const SPRITE_CACHE  = 'pokemon-city-walk-sprites-v1';
 const RUNTIME_CACHE = 'pokemon-city-walk-runtime-v1';
+const API_CACHE     = 'pokemon-city-walk-api-v1';
+const AUDIO_CACHE   = 'pokemon-city-walk-audio-v1';
+const STATIC_CACHE  = 'pokemon-city-walk-static-v1';
+const KEEP_CACHES = new Set([
+  CACHE_NAME, SPRITE_CACHE, RUNTIME_CACHE,
+  API_CACHE, AUDIO_CACHE, STATIC_CACHE,
+]);
 
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => !KEEP_CACHES.has(key)).map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
 // 本地“应用外壳”资源——安装时尝试缓存
 // 注意：任何一个文件不存在都不会导致整个 SW 安装失败（下面逐个缓存）
 const LOCAL_ASSETS = [
@@ -97,17 +113,24 @@ self.addEventListener('install', (event) => {
 /* =========================================================
    激活：清理旧 CACHE_NAME，保留精灵图 / API 缓存
    ========================================================= */
+const KEEP_CACHES = new Set([
+  CACHE_NAME,
+  SPRITE_CACHE,
+  RUNTIME_CACHE,
+  API_CACHE,
+  AUDIO_CACHE,
+  STATIC_CACHE,
+]);
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((key) =>
-          key !== CACHE_NAME &&
-          key !== SPRITE_CACHE &&
-          key !== RUNTIME_CACHE
-        ).map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => !KEEP_CACHES.has(key))
+          .map((key) => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -151,7 +174,8 @@ self.addEventListener('fetch', (event) => {
 
   /* ---- 策略 B：同源其他静态资源 → CacheFirst ---- */
   if (sameOrigin) {
-    event.respondWith((async () => {
+    if (url.pathname.endsWith('/sw.js')) return;
+	event.respondWith((async () => {
       const cached = await caches.match(request, { ignoreVary: true });
       if (cached) return cached;
       try {
@@ -168,8 +192,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   /* ---- 策略 C：跨域静态资源（Leaflet / 精灵图）→ StaleWhileRevalidate ---- */
-  if (url.hostname.includes('unpkg.com') ||
-      url.hostname.includes('raw.githubusercontent.com')) {
+  if url.hostname === 'unpkg.com' ||
+	 url.hostname === 'raw.githubusercontent.com'
 
     const isSprite =
       url.pathname.includes('/sprites/pokemon/') ||
@@ -224,7 +248,7 @@ self.addEventListener('fetch', (event) => {
       try {
         const response = await fetch(request);
         if (isCacheable(response)) {
-          putInto(RUNTIME_CACHE, request, response.clone());
+          await putInto(RUNTIME_CACHE, request, response.clone());
         }
         return response;
       } catch (e) {
