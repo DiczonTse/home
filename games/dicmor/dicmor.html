@@ -3,41 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>🔮Dicmor</title>
+<title>Dicmor</title>
+<!--<script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>-->
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#4f8bff">
-<!--<script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>-->
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html{
-    --safe-top: 0px;
-    --safe-bottom: 0px;
-    --safe-left: 0px;
-    --safe-right: 0px;}
-  html,body{
-    height:100%;
-    background:#000;
+  html,body{height:100%;background:#000;overflow:hidden;
+    font-family:"Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif;
+    display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;
+    width:min(100vw, 100vh * 16 / 9);
+    aspect-ratio:16 / 9;
     overflow:hidden;
-    font-family:"Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif;}
-  body{
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding-top:var(--safe-top);
-    padding-bottom:var(--safe-bottom);
-    padding-left:var(--safe-left);
-    padding-right:var(--safe-right);
-    box-sizing:border-box;
-  }
-#stage{
-  position:relative;
-  width: min(
-    calc(100vw - var(--safe-left) - var(--safe-right)),
-    calc((100vh - var(--safe-top) - var(--safe-bottom)) * 16 / 9)
-  );
-  aspect-ratio:16 / 9;
-  overflow:hidden;
-  box-shadow:0 0 80px rgba(70,130,255,.28);}
+    box-shadow:0 0 80px rgba(70,130,255,.28);}
   canvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
 
   .ui{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
@@ -45,7 +24,8 @@
   .ui.hidden{display:none}
 
   #cover{background:#1a2440;cursor:pointer;z-index:30;}
-  #cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;}
+  #cover img{position:absolute;inset:0;width:100%;height:100%;
+    object-fit:contain;object-position:center;}
   #cover.no-img{background:linear-gradient(135deg,#1a2440 0%,#0a0f20 100%);}
   #coverHint{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);
     font-size:clamp(14px,2vw,22px);font-weight:700;letter-spacing:3px;
@@ -61,12 +41,11 @@
     background-color:#1a2440;
     background-image:
       linear-gradient(rgba(4,6,14,.70), rgba(4,6,14,.90)),
-      url('dimor.jpg');
+      url('dicmor.jpg');
     background-size: cover, contain;
     background-position: center, center;
     background-repeat: no-repeat, no-repeat;
   }
-  /* ★ 標題改綠色「Dicmor」 */
   #menu h1{font-size:clamp(38px,7vw,84px);font-weight:800;letter-spacing:8px;
     margin-bottom:40px;
     background:linear-gradient(180deg,#b6ffd0,#4aff8b 55%,#1f9d4a);
@@ -79,7 +58,6 @@
     transition:transform .15s,box-shadow .15s;}
   .menuBtns button:hover{transform:translateY(-2px) scale(1.03);}
   .menuBtns button:active{transform:translateY(1px) scale(.98);}
-  /* ★ 藍 / 黃 / 紅 底色 */
   #btnStart{background:linear-gradient(180deg,#4f8bff,#2b52d8);
     box-shadow:0 0 0 2px rgba(140,190,255,.45),0 6px 22px rgba(60,120,255,.5);}
   #btnStart:hover{box-shadow:0 0 0 2px rgba(180,220,255,.7),0 10px 32px rgba(80,150,255,.8);}
@@ -142,7 +120,7 @@
   <canvas id="game" width="1280" height="720"></canvas>
 
   <div id="cover" class="ui">
-    <img id="coverImg" src="dimor.jpg" alt="">
+    <img id="coverImg" src="dicmor.jpg" alt="">
     <div id="coverHint">按下任意位置進入遊戲</div>
     <div id="coverCopy">v1.0©☕迪遜咖啡廳，版權所有。</div>
   </div>
@@ -218,9 +196,11 @@ const GAP      = 27;
 const SH_RADIUS = 31;
 const ATTRACT_SPEED = 280;
 const SLOW_PUSH_RATIO = 0.25;
-const TOY_RANK_LIMIT = 100;
+
+/* Toy 排行榜固定參數 */
 const TOY_BOARD  = 1;
 const TOY_PERIOD = 'all';
+const TOY_RANK_LIMIT = 100;
 
 /* ============================================================
    0.5 Bilibili Toy 環境偵測
@@ -229,8 +209,7 @@ function detectToy() {
   let hasSDK = false;
   try {
     hasSDK = typeof window.toy !== 'undefined' &&
-             typeof window.toy.available === 'function' &&
-             window.toy.available();
+             typeof window.toy.submitScore === 'function';
   } catch (e) { hasSDK = false; }
   const pathIsToy = typeof location !== 'undefined' &&
                     location.pathname.includes('/toy/');
@@ -242,29 +221,6 @@ function detectToy() {
     }
   } catch (e) {}
   return { hasSDK, toySite: pathIsToy || ancestorIsBili };
-}
-async function setupSafeArea() {
-  try {
-    if (!window.toy || typeof window.toy.getContainerState !== 'function') return;
-
-    const state = await window.toy.getContainerState();
-    if (state && state.safeArea) applySafeArea(state.safeArea);
-    if (typeof window.toy.onContainerChange === 'function') {
-      window.toy.onContainerChange((next) => {
-        if (next && next.safeArea) applySafeArea(next.safeArea);
-      });
-    }
-  } catch (e) {
-    console.log('safeArea skipped:', e);
-  }
-}
-
-function applySafeArea(sa) {
-  const r = document.documentElement.style;
-  r.setProperty('--safe-top',    (sa.top    || 0) + 'px');
-  r.setProperty('--safe-bottom', (sa.bottom || 0) + 'px');
-  r.setProperty('--safe-left',   (sa.left   || 0) + 'px');
-  r.setProperty('--safe-right',  (sa.right  || 0) + 'px');
 }
 
 const COLORS = [
@@ -469,14 +425,15 @@ const G = {
   curColor: 0, nextColor: 1,
   curAbility: 'normal', nextAbility: 'normal',
 
-  score: 0, combo: 0, comboTimer: 0,
-  shake: 0, speed: 26, chasePause: 0, slowTimer: 0,
+  score: 0, savedScore: 0,
+  combo: 0, comboTimer: 0,
+  shake: 0, speed: 40, chasePause: 0, slowTimer: 0,
   nearHole: false, introTimer: 0,
 
   levelIndex: 0, pendingBalls: 0,
   levelComplete: false, completeTimer: 0, completeOverlayShown: true,
   lastHoleDist: 0, lastReward: 0,
-  fruitTimer: 0, savedScore: 0,
+  fruitTimer: 0,
 
   pathPreview: { active: false, t: 0, duration: 2.5 },
 
@@ -563,8 +520,6 @@ const SFX = {
     setTimeout(() => tone(660, 0.14, 'sine', 0.09), 110);
     setTimeout(() => tone(880, 0.20, 'sine', 0.09), 220);
   },
-
-  /* ★ 開局脈衝浪：高音 → 低音 */
   pulse(dur) {
     if (!audioCtx || muted) return;
     const t0 = audioCtx.currentTime;
@@ -613,7 +568,6 @@ const SFX = {
   }
 };
 
-/* ★ 脈衝音效循環：更密（650ms 間隔，dur 0.65s） */
 let pulseTimer = null;
 function startPulseSound() {
   stopPulseSound();
@@ -630,7 +584,7 @@ function stopPulseSound() {
 }
 
 /* ============================================================
-   5. 背景音樂：三首分流
+   5. 背景音樂
    ============================================================ */
 const menuBgm   = new Audio('bgm.mp3');
 const gameBgm   = new Audio('bgm1.mp3');
@@ -684,7 +638,7 @@ function playGameBgm() {
 function playDangerBgm() {
   if (dangerBgmFailed) return;
   try {
-    if (gameBgm && !gameBgm.paused) gameBgm.pause();
+    if (gameBgm   && !gameBgm.paused)   gameBgm.pause();
     if (dangerBgm) {
       if (dangerBgm.readyState > 0) dangerBgm.currentTime = 0;
       dangerBgm.play().catch(() => {});
@@ -902,7 +856,6 @@ function makeBall(color, dist, ability = 'normal') {
   return { color, dist, x: p.x, y: p.y, ability };
 }
 
-/* ★ 只要場上有球，就一定從場上挑顏色；場上空了才隨機 */
 function pickColor() {
   const maxC = LEVELS[G.levelIndex].colorCount || COLOR_COUNT;
   const present = new Set();
@@ -1036,6 +989,7 @@ function drawFruits() {
     ctx.globalAlpha = a;
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rot);
+
     ctx.shadowColor = f.type.color;
     ctx.shadowBlur = 24;
     ctx.font = `${46 * scale}px sans-serif`;
@@ -1049,8 +1003,8 @@ function drawFruits() {
 /* ============================================================
    10. 存檔 / 排行榜 / Toy 整合
    ============================================================ */
-const SAVE_KEY  = 'dimor_save';
-const BOARD_KEY = 'dimor_board';
+const SAVE_KEY  = 'dicmor_save';
+const BOARD_KEY = 'dicmor_board';
 let lastSaveTs = 0;
 
 function loadSave() {
@@ -1089,16 +1043,18 @@ function ensureBoardSeed() {
   let b = loadBoard();
   if (!b || !Array.isArray(b) || b.length === 0) {
     b = [
-      { name:'迪遜咖啡廳',   score: 105900 },
-      { name:'TenPercent',   score: 94600 },
-      { name:'Tony Gaming HK',   score: 83200 },
-      { name:'方丈', score: 71800 },
-      { name:'紫杰',   score: 60400 },
-      { name:'摸魚高手',   score: 59100 },
-      { name:'小智',   score: 47800 },
-      { name:'Terry',   score: 36500 },
-      { name:'焦糖瑪奇朵', score: 25200 },
-      { name:'AAA',   score: 13900 },
+      { name:'咖啡大師',   score: 18500 },
+      { name:'迪遜常客',   score: 17200 },
+      { name:'拉花高手',   score: 15900 },
+      { name:'拿鐵愛好者', score: 14600 },
+      { name:'濃縮狂人',   score: 13200 },
+      { name:'卡布奇諾',   score: 11800 },
+      { name:'美式風味',   score: 10400 },
+      { name:'摩卡小隊',   score: 9100 },
+      { name:'焦糖瑪奇朵', score: 7800 },
+      { name:'冰滴咖啡',   score: 6500 },
+      { name:'手沖玩家',   score: 5200 },
+      { name:'義式風情',   score: 3900 },
     ];
     saveBoard(b);
   }
@@ -1114,87 +1070,97 @@ function addScoreToBoard(name, score) {
   saveBoard(board);
 }
 
+/* ★ 提交分數：無論 Toy 成敗都寫本地備份 */
 async function submitScore(name, score) {
   const { hasSDK } = detectToy();
+  const intScore = Math.round(Number(score) || 0);
+  let toyOk = false;
+
   if (hasSDK && window.toy && typeof window.toy.submitScore === 'function') {
     try {
       await window.toy.submitScore({
         board: TOY_BOARD,
-        score: score
+        score: intScore
       });
-      return true;
+      toyOk = true;
+      console.log('[submitScore] toy ok:', intScore);
     } catch (e) {
-      console.warn('toy.submitScore failed:', e);
+      console.warn('[submitScore] toy failed:', e);
     }
+  } else {
+    console.log('[submitScore] no toy sdk, local only');
   }
-  addScoreToBoard(name, score);
-  return false;
+
+  /* 本地永遠寫一份，確保第二天即使不在 Toy 環境也能看到 */
+  addScoreToBoard(name, intScore);
+  return toyOk;
 }
 
 async function renderBoard() {
   const { hasSDK } = detectToy();
   const listEl = document.getElementById('boardList');
+  listEl.innerHTML = '<p style="opacity:0.6">載入中...</p>';
 
   let entries = [];
   let playerEntry = null;
   let playerRank = -1;
   let totalPlayers = 0;
+  let usedToy = false;
 
   if (hasSDK && window.toy) {
     try {
-      // 1. 榜單：優先 getRankInfo（能拿參與人數），失敗退回 getRankList
       let list = [];
       if (typeof window.toy.getRankInfo === 'function') {
         try {
           const info = await window.toy.getRankInfo({
-            board: TOY_BOARD, period: TOY_PERIOD,
-            limit: TOY_RANK_LIMIT
+            board: TOY_BOARD, period: TOY_PERIOD, limit: TOY_RANK_LIMIT
           });
           if (info && Array.isArray(info.list)) {
             list = info.list;
             totalPlayers = info.total || 0;
           }
         } catch (e) {
-          // 宿主不支援 getRankInfo，退回 getRankList
-          const l = await window.toy.getRankList({
-            board: TOY_BOARD, period: TOY_PERIOD,
-            limit: TOY_RANK_LIMIT
-          });
-          list = Array.isArray(l) ? l : [];
+          if (typeof window.toy.getRankList === 'function') {
+            const l = await window.toy.getRankList({
+              board: TOY_BOARD, period: TOY_PERIOD, limit: TOY_RANK_LIMIT
+            });
+            list = Array.isArray(l) ? l : [];
+          }
         }
       } else if (typeof window.toy.getRankList === 'function') {
         const l = await window.toy.getRankList({
-          board: TOY_BOARD, period: TOY_PERIOD,
-          limit: TOY_RANK_LIMIT
+          board: TOY_BOARD, period: TOY_PERIOD, limit: TOY_RANK_LIMIT
         });
         list = Array.isArray(l) ? l : [];
       }
 
-      entries = list.map((e, i) => ({
-        name: e.nickname || '玩家',
-        score: e.score != null ? e.score : 0,
-        rank: e.rank || (i + 1)
-      }));
+      if (list.length > 0) {
+        entries = list.map((e, i) => ({
+          name: e.nickname || '玩家',
+          score: e.score != null ? e.score : 0,
+          rank: e.rank || (i + 1)
+        }));
+        usedToy = true;
 
-      // 2. 我的排名
-      if (typeof window.toy.getMyRank === 'function') {
-        try {
-          const mine = await window.toy.getMyRank({
-            board: TOY_BOARD, period: TOY_PERIOD
-          });
-          if (mine && mine.ranked) {
-            playerRank = mine.rank;
-            playerEntry = { name: '你', score: mine.score };
-          }
-        } catch (e) {}
+        if (typeof window.toy.getMyRank === 'function') {
+          try {
+            const mine = await window.toy.getMyRank({
+              board: TOY_BOARD, period: TOY_PERIOD
+            });
+            if (mine && mine.ranked) {
+              playerRank = mine.rank;
+              playerEntry = { name: '你', score: mine.score };
+            }
+          } catch (e) {}
+        }
       }
     } catch (e) {
       console.warn('toy rank API failed:', e);
     }
   }
 
-  // Fallback：Toy 失敗或非 Toy 環境用本地資料
-  if (!entries.length) {
+  /* Toy 沒資料 → 用本地 fallback（submitScore 已保證本地一定有） */
+  if (!usedToy) {
     let board = loadBoard() || [];
     board.sort((a, b) => b.score - a.score);
     const cap = hasSDK ? TOY_RANK_LIMIT : 100;
@@ -1273,7 +1239,8 @@ function findShooterPos(levelIdx) {
 function resetLevel(index, saveNow = true) {
   const lvl = LEVELS[index];
   G.levelIndex = index;
-  G.savedScore = G.score; 
+  G.savedScore = G.score;
+
   buildPathForLevel(index);
   buildBackground();
 
@@ -1288,6 +1255,7 @@ function resetLevel(index, saveNow = true) {
   G.ringFx.length = 0;
   G.popups.length = 0;
   G.scheduled.length = 0;
+
   G.combo = 0; G.comboTimer = 0;
   G.shake = 0;
   G.speed = lvl.speed;
@@ -1304,6 +1272,7 @@ function resetLevel(index, saveNow = true) {
   G.fruitTimer = 2.5;
   G.lastHoleDist = 0;
   G.lastReward = 0;
+
   G.curColor = 0;
   G.nextColor = 1;
   G.curAbility = 'normal';
@@ -1313,6 +1282,7 @@ function resetLevel(index, saveNow = true) {
 
   G.pathPreview = { active: true, t: 0, duration: 2.5 };
   startPulseSound();
+
   if (saveNow) saveGame(true);
 }
 
@@ -1320,16 +1290,19 @@ function startLevelAfterPreview() {
   const lvl = LEVELS[G.levelIndex];
   const initial = Math.min(lvl.ballCount, 20);
   const tier = Math.floor(G.levelIndex / 3);
-  const newColorIdx = tier > 0 ? 4 + tier - 1 : -1; 
+  const newColorIdx = tier > 0 ? 4 + tier - 1 : -1;
+
   for (let i = 0; i < initial; i++) {
     const ab = randomAbility(lvl.abilityRate);
     const c = (Math.random() * lvl.colorCount) | 0;
     G.balls.push(makeBall(c, (initial - 1 - i) * GAP, ab));
   }
+
   if (newColorIdx >= 0 && newColorIdx < lvl.colorCount && G.balls.length > 0) {
     const posIdx = Math.min(3 + ((Math.random() * 4) | 0), G.balls.length - 1);
     G.balls[posIdx].color = newColorIdx;
   }
+
   G.pendingBalls -= initial;
   G.introTimer = 2.0;
   G.curColor = pickColor();
@@ -1355,7 +1328,6 @@ function levelComplete() {
   G.running = false;
   SFX.levelUp();
 
-  /* ★ 以最後一刻消除時推球的位置計算距離 */
   const remain = Math.max(0, PATH_LEN - G.lastHoleDist);
   const steps = Math.floor(remain / 100);
   const bonus = steps * 100;
@@ -1363,6 +1335,7 @@ function levelComplete() {
   G.lastReward = bonus;
   G.savedScore = G.score;
   saveGame(true);
+
   for (let k = 1; k <= steps; k++) {
     const d = G.lastHoleDist + k * 100;
     if (d > PATH_LEN - 4) break;
@@ -1418,6 +1391,7 @@ function updateChainPositions() {
 
 function updateChain(dt) {
   let sp = LEVELS[G.levelIndex].speed;
+
   if (G.introTimer > 0) {
     sp *= 20;
     G.introTimer -= dt;
@@ -1426,6 +1400,9 @@ function updateChain(dt) {
     sp *= 0.45;
   } else if (G.nearHole) {
     sp *= 0.40;
+  } else if (G.pendingBalls > 0 && G.balls.length > 0 && G.balls.length < 8) {
+    /* ★ 球鏈過短：恢復加速推球，讓球鏈快速補充 */
+    sp *= 6;
   }
 
   let pushSp = sp;
@@ -1615,7 +1592,6 @@ function checkPop(idx) {
 
   const removed = G.balls.splice(L, count);
 
-  /* ★ 覆蓋：以最後一次消除的推球位置為準 */
   let maxDist = 0;
   for (const b of removed) if (b.dist > maxDist) maxDist = b.dist;
   G.lastHoleDist = maxDist;
@@ -1642,7 +1618,6 @@ function checkPop(idx) {
   SFX.pop();
   if (G.combo > 1) SFX.combo(G.combo);
 
-  /* ★ 冰球：即時激發全場減速，不進入發射台 */
   if (hasSlow) {
     G.slowTimer = 3.0;
     addPopup(midBall.x, midBall.y - 40, '❄️ 全場減速 3 秒！', '#5ce1ff');
@@ -1655,7 +1630,6 @@ function checkPop(idx) {
 
   let frontL = L;
 
-  /* 爆炸球：即時爆炸，不進入發射台 */
   if (hasBomb) {
     const extraL = Math.max(0, L - 3);
     const extraR = Math.min(G.balls.length - 1, L + 2);
@@ -1683,7 +1657,6 @@ function checkPop(idx) {
     G.chasePause = 1.6;
   }
 
-  /* ★ 彩虹球：只能透過消除有色彩虹球獲得發射用彩虹球 */
   if (hasRainbow) {
     G.nextAbility = 'rainbow';
     addPopup(midBall.x, midBall.y - 120, '🌈 獲得彩虹球！', '#ff8af0');
@@ -2174,7 +2147,6 @@ function showMenu() {
 function showBoard() {
   hideAllUI();
   document.getElementById('board').classList.remove('hidden');
-  document.getElementById('boardList').innerHTML = '<p style="opacity:0.6">載入中...</p>';
   renderBoard();
 }
 
@@ -2209,6 +2181,7 @@ function startGameFromMenu() {
     G.score = 0;
     resetLevel(0);
   }
+
   G.running = true;
   hideAllUI();
   SFX.start();
@@ -2254,9 +2227,7 @@ document.getElementById('btnConfirmNo').addEventListener('click', () => {
 
 document.getElementById('btnBoard').addEventListener('click', showBoard);
 
-document.getElementById('boardBack').addEventListener('click', () => {
-  showMenu();
-});
+document.getElementById('boardBack').addEventListener('click', showMenu);
 
 document.getElementById('nlNext').addEventListener('click', () => {
   document.getElementById('nextLevel').classList.add('hidden');
@@ -2266,40 +2237,55 @@ document.getElementById('nlNext').addEventListener('click', () => {
   playGameBgm();
 });
 
+/* ★ 名字提交：含 checkInputSafety + 錯誤保護，確保 showBoard 必執行 */
 document.getElementById('neOk').addEventListener('click', async () => {
   const input = document.getElementById('neInput');
-  const name = input.value.trim() || '無名玩家';
+  const name = (input.value || '').trim() || '無名玩家';
 
-  // ★ 先做输入安全检测，通过才放行
-  let passed = false;
-  try {
-    if (window.toy && typeof window.toy.checkInputSafety === 'function') {
+  let passed = true;
+  let tipText = '';
+
+  if (window.toy && typeof window.toy.checkInputSafety === 'function') {
+    try {
       const res = await window.toy.checkInputSafety({
         text: name,
-        scene: 'nickname'          // 可选，业务标记
+        scene: 'nickname'
       });
-      passed = res && res.passed === true;
-    } else {
-      // 非 Toy 环境（本地开发 / PWA）直接放行
-      passed = true;
+      if (res && res.passed === true) {
+        passed = true;
+      } else if (res && res.status === 'rejected') {
+        passed = false;
+        tipText = '這個名字不能用，換一個試試';
+      } else {
+        passed = false;
+        tipText = '暫時沒法驗證，稍後再試';
+      }
+    } catch (e) {
+      passed = false;
+      tipText = '暫時沒法驗證，稍後再試';
     }
-  } catch (e) {
-    // 调用异常 → 不放行，也不当作通过
-    passed = false;
   }
 
   if (!passed) {
-    // 给玩家提示，且不要提交分数
-    document.getElementById('neScore').textContent = '这个名字暂时不能用，换一个试试';
+    document.getElementById('neScore').textContent = tipText;
     return;
   }
 
-  await submitScore(name, pendingEndScore);
+  try {
+    await submitScore(name, pendingEndScore);
+  } catch (e) {
+    console.warn('submitScore error:', e);
+  }
+
   showBoard();
 });
 
 document.getElementById('neSkip').addEventListener('click', async () => {
-  await submitScore('你', pendingEndScore);
+  try {
+    await submitScore('你', pendingEndScore);
+  } catch (e) {
+    console.warn('submitScore error:', e);
+  }
   showBoard();
 });
 
@@ -2425,7 +2411,7 @@ G.running = false;
 G.pathPreview.active = false;
 stopPulseSound();
 registerPWA();
-setupSafeArea();
+
 requestAnimationFrame(loop);
 
 })();

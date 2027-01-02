@@ -1,8 +1,8 @@
-const CACHE = 'dimor-v1';
+const CACHE = 'dicmor-v1';
 const ASSETS = [
   './',
   './dicmor.html',
-  './dimor.jpg',
+  './dicmor.jpg',
   './bgm.mp3',
   './bgm1.mp3',
   './bgm2.mp3',
